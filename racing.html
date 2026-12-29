@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Review Racer</title>
+<style>
+body{margin:0;background:#0b1020;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+canvas{display:block;margin:auto;max-width:100%;max-height:74vh;touch-action:none}
+button{font:700 1.1rem system-ui;border:0;border-radius:12px;padding:14px 22px;margin:6px;background:#f59e0b;color:#111}
+p{margin:6px}.note{font-size:.75rem;color:#9ca3af}
+</style>
+</head>
+<body>
+<p id="hud" aria-live="polite">Tap left or right, or use arrow keys</p>
+<canvas id="c" width="360" height="600"></canvas>
+<button id="start">Start race</button>
+<button id="share" hidden>Challenge a friend</button>
+<p class="note">Dhaka places. Google Maps review counts via Mindcase, 29 Dec 2026.</p>
+<script>
+// Google Maps review counts, collected with Mindcase on 29 Dec 2026
+const places=[["Badhon Restaurant",9],["Salam Palwan Restaurant",3],["Khan Rosui",1],["Falgun cafe and restaurant",15],["House of Kebab",16],["বৈশাখী বাংলা রেস্তোরা",2],["ভাই & ভাবীর টং",1],["Jhaaj",10],["Saffron Jolshiri Restaurant",28],["Hangout",9],["Ekkamai Thai Restaurant",172],["Shu Xiang Yuan Chinese Restaurant",13],["মেজবান বাড়ী রেস্তরা",8],["Chirkut Restaurant",131],["CSD TESS restaurant",1993],["Prestige Restaurant",50],["AVANO - Asian Fusion Restaurant",3463],["Saffron Multicuisine Restaurant",34],["Almajlis Arabian Restaurant",1192],["Heritage Kebab and Restaurant",263],["Rare Cafe",10],["Cafe Public Express",14],["Assurance Farm Cafe Mirpur Arambag",1],["Crema Cafe",39],["Cinnamon Lounge & Cafe",19],["Berlin Cafe & Bistro",45],["Bosco Cafe and Bistro",86],["Road View Cafe Roasters",33],["RENEGADES CAFE (Mirpur 10)",92],["Assurance Farm Cafe Dhaka Uddan",3],["Bruncha Cafe | Dhanmondi",52],["2BROS CAFE",82],["Amai Bakery & Cafe",56],["Cafe Velorika",11],["Bricklane Brew Cafe",16],["Cafe Sao Paulo - Gulshan 2",481],["Cafe Easel",54],["Musafir Street Cafe",22],["Cafe 8 Days A Week",248],["Blend Cafe & Bakery",19],["Nahalee Biryani House",1],["Tam al-Biryani",2],["Rahmat biryani House",1],["Shahi Nobabi Biryani",3],["Biryani Khor",2],["Mughal Biryani Ghar",2],["ঢাকা বিরিয়ানি ডাইন",3],["Bismillah Kabuli Pulao & Hyderabadi Biryani",3],["Bashundhara Restaurant And Biryani House",25],["Allah's Dan Biryani House",1],["Kobita Noor Biryani and Restaurants",2],["Dhaka Biryani House",2],["Khan Saheb Biryani",14],["Hazi Nanna Biriyani",2244],["Rahim Biryani House",379],["MAMUN BIRIYANI HOUSE",369],["Kashmir Biryani House",818],["Al Madina Biryani House",489],["Sufiyani Biryani",60],["Nasir Biriyani",82],["Dhaka Uddan Shopping Complex",3],["Bailey Fiesta Shopping Mall",273],["BISMILLAH PLAZA",74],["Time Square Bd",1512],["Anannya Shopping Complex",6960],["Bashar Tower Shopping Mall",1286],["Holland Center Shopping Complex",1813],["SHYAMOLI SQUARE SHOPPING MALL",26559],["Fortune Shopping Mall",4922],["Rose Valley Shopping Mall",587],["Confidence Shopping Mall",5809],["Metro Shopping Mall",10870],["Center point shopping mall",855],["Eastern Mollika Shopping Complex",2754],["Suvastu Nazar Valley Shopping Mall",9500],["SKS Shopping Mall",7655],["Molla Tower Shopping Complex",867],["Sheltech Legacy Plaza",10],["BTI Premier Shopping Mall",1179],["Ehsan Plaza Shopping Complex",82],["Park Bridge",7],["Energy Park",3],["Banani Block B Park",12],["Ta Ta Thoi Thoi Children's Park",3],["Kolabagan Shishu Park",3],["শিমরাইল লেক পার্ক",4],["Kazi Bari Park & FooD Court",53],["Nawab Shiraj-Ud-Doula Park",9],["T & T Colony Park",2],["Sher-E-Bangla Nagar Park",6],["Shahid Park Field",8],["Ramna Park Entry Gate 2",8],["Chinimini Park",4],["Upazila park",2]];
+const $=id=>document.getElementById(id),c=$("c"),g=c.getContext("2d");
+let lane,x,cars,score,passed,time,since,road,last,running=false,best=0;
+try{best=+localStorage.getItem("racerBest")||0}catch(e){}
+const laneX=l=>60+l*120;
+function reset(){lane=1;x=laneX(1);cars=[];score=passed=time=road=0;since=1}
+function car(cx,y,color,label){
+  g.fillStyle="#000";for(const dx of[-31,21])for(const dy of[8,58])g.fillRect(cx+dx,y+dy,10,22);
+  g.fillStyle=color;g.fillRect(cx-25,y,50,90);
+  g.fillStyle="#bfdbfe";g.fillRect(cx-18,y+18,36,18);
+  if(label){g.fillStyle="#fff";g.font="bold 14px system-ui";g.textAlign="center";g.fillText(label.length>18?label.slice(0,17)+"…":label,cx,y-6,114)}
+}
+function draw(){
+  g.fillStyle="#374151";g.fillRect(0,0,360,600);
+  g.fillStyle="#e5e7eb";for(const lx of[118,238])for(let y=road%80-80;y<600;y+=80)g.fillRect(lx,y,4,40);
+  for(const o of cars)car(laneX(o.lane),o.y,"#3b82f6",o.name);
+  car(x,490,"#ef4444");
+}
+function loop(now){
+  if(!running)return;
+  const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
+  const speed=220+Math.min(time*8,330);
+  road+=speed*dt;since+=dt;x+=(laneX(lane)-x)*Math.min(dt*14,1);
+  // one rival per gap, so there is always a free lane
+  if(since>300/speed){const p=places[Math.random()*places.length|0];cars.push({lane:Math.random()*3|0,y:-100,name:p[0],reviews:p[1]});since=0}
+  for(const o of cars){
+    o.y+=speed*dt;
+    if(o.y+90>492&&o.y<578&&Math.abs(laneX(o.lane)-x)<48)return end();
+    if(!o.done&&o.y>580){o.done=true;score+=o.reviews;passed++}
+  }
+  cars=cars.filter(o=>o.y<620);
+  draw();$("hud").textContent=`Score ${score.toLocaleString()} · Passed ${passed}`;
+  requestAnimationFrame(loop);
+}
+function end(){
+  running=false;draw();best=Math.max(best,score);
+  try{localStorage.setItem("racerBest",best)}catch(e){}
+  $("hud").textContent=`Crash! Score ${score.toLocaleString()} · Best ${best.toLocaleString()}`;
+  $("start").textContent="Race again";$("start").hidden=$("share").hidden=false;
+}
+$("start").onclick=()=>{reset();running=true;$("start").hidden=$("share").hidden=true;last=performance.now();requestAnimationFrame(loop)};
+$("share").onclick=async()=>{
+  const text=`I scored ${score.toLocaleString()} in Review Racer. Can you beat me? ${location.href}`;
+  try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);$("hud").textContent="Copied. Paste it to a friend."}}catch(e){}
+};
+const move=d=>{if(running)lane=Math.max(0,Math.min(2,lane+d))};
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")move(-1);if(e.key==="ArrowRight")move(1)});
+c.addEventListener("pointerdown",e=>{const r=c.getBoundingClientRect();move(e.clientX<r.left+r.width/2?-1:1)});
+reset();draw();
+</script>
+</body>
+</html>
